@@ -1,0 +1,9 @@
+# Ambiente virtual Python (recriável com pip)
+.venv/
+
+# Cache do Python
+__pycache__/
+*.pyc
+
+# Arquivos do macOS
+.DS_Store
