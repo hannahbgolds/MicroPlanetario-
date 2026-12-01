@@ -377,7 +377,10 @@ def main():
     try:
         while True:
             print(f"[DEBUG] Aguardando comando '{COMANDO_GRAVAR}' do arduino...")
-            pedido_gravacao.wait() # bloqueia até a thread de leitura receber "gravar"
+            # bloqueia até a thread de leitura receber "gravar".
+            # timeout: no macOS um wait() sem timeout não é interrompido pelo Ctrl+C.
+            while not pedido_gravacao.wait(timeout=0.1):
+                pass
 
             audio = gravar_audio()
             if len(audio) < DURACAO_MINIMA_GRAVACAO * SAMPLE_RATE:
