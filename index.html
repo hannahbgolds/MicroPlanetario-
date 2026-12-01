@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robô Astrônomo</title>
+<style>
+  body {
+    font-family: -apple-system, system-ui, sans-serif;
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 0 20px;
+    background: #111;
+    color: #eee;
+  }
+  #status {
+    font-size: 1.4em;
+    margin-bottom: 24px;
+  }
+  .caixa {
+    border: 1px solid #555;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    min-height: 3em;
+    white-space: pre-wrap; /* mantém as quebras de linha da resposta */
+  }
+  .vazia { color: #777; font-style: italic; }
+  h3 { margin-bottom: 6px; color: #aaa; font-weight: normal; }
+  #barra-modelo { margin-bottom: 24px; color: #aaa; }
+  select { font-size: 1em; padding: 4px; }
+</style>
+</head>
+<body>
+
+<div id="status">...</div>
+
+<div id="barra-modelo">
+  Modelo: <select id="modelo"></select>
+</div>
+
+<h3>Pergunta</h3>
+<div id="pergunta" class="caixa"></div>
+
+<h3>Resposta</h3>
+<div id="resposta" class="caixa"></div>
+
+<script>
+  // Texto mostrado para cada status que vem no JSON.
+  // Se chegar um valor que não está aqui, mostra ele mesmo.
+  const TEXTO_STATUS = {
+    espera: "Em espera",
+    gravando: "Gravando...",
+    respondendo: "Respondendo...",
+  };
+
+  const INTERVALO = 300; // ms entre cada GET /estado
+
+  function preencher(id, texto) {
+    const caixa = document.getElementById(id);
+    caixa.textContent = texto || "—";       // null, undefined ou "" viram "—"
+    caixa.classList.toggle("vazia", !texto);
+  }
+
+  async function atualizar() {
+    try {
+      const resposta = await fetch("/estado");
+      const estado = await resposta.json(); // {status, pergunta, resposta}
+      document.getElementById("status").textContent =
+        TEXTO_STATUS[estado.status] ?? estado.status;
+      preencher("pergunta", estado.pergunta);
+      preencher("resposta", estado.resposta);
+    } catch {
+      document.getElementById("status").textContent = "Servidor desconectado";
+    }
+    setTimeout(atualizar, INTERVALO); // agenda o próximo só depois deste terminar
+  }
+
+  atualizar();
+
+  // --- Modelo do Ollama ---
+  const seletor = document.getElementById("modelo");
+
+  // Preenche as opções com o que o servidor permite e marca o modelo atual.
+  async function carregarModelo() {
+    try {
+      const { modelo, opcoes } = await (await fetch("/modelo")).json();
+      seletor.innerHTML = "";
+      for (const opcao of opcoes) seletor.add(new Option(opcao, opcao));
+      seletor.value = modelo;
+    } catch {
+      setTimeout(carregarModelo, 1000); // servidor fora: tenta de novo
+    }
+  }
+
+  // Trocou no menu -> POST /modelo. Vale a partir da próxima pergunta.
+  seletor.addEventListener("change", async () => {
+    const resposta = await fetch("/modelo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelo: seletor.value }),
+    }).catch(() => null);
+    if (!resposta?.ok) carregarModelo(); // não aceitou: volta para o que está no servidor
+  });
+
+  carregarModelo();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-from requests import post
+from requests import get, post, RequestException
 import whisper
 import re
 import unicodedata
@@ -20,13 +20,16 @@ import threading
 SAMPLE_RATE = 16000
 DURACAO_MAXIMA_GRAVACAO = 30 # segundos; para sozinho se o "parar" nunca chegar
 DURACAO_MINIMA_GRAVACAO = 0.5 # segundos; menos que isso é clique rápido, não pergunta
-PORTA_ARDUINO = "/dev/tty.usbmodem1201"
+PORTA_ARDUINO = "/dev/tty.usbmodem21201"
 COMANDO_GRAVAR = "gravar" # comandos que o arduino envia pela serial
 COMANDO_PARAR = "parar"
 JANELA_VOLUME = 0.05 # segundos; de quanto em quanto tempo o volume é enviado (20x por segundo)
 
+SERVIDOR_URL = "http://127.0.0.1:8000" # servidor.py, a página de acompanhamento
+SERVIDOR_TIMEOUT = 0.3 # segundos; servidor lento ou fora do ar não pode travar o robô
+
 OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODELO = "gemma4:12b"
+OLLAMA_MODELO = "gemma4:12b" # inicial; trocado pela página via atualizar_modelo()
 PROMPT = (
     "Você é um robô astrônomo que explica fatos curiosos sobre o sistema solar e constelações para iniciantes. "
     "Responda ao usuário sobre constelações e planetas do sistema solar. "
@@ -118,6 +121,34 @@ def perguntar_ollama(pergunta: str) -> str:
     response = post(OLLAMA_URL, json=body)
     response.raise_for_status()
     return response.json()["response"]
+
+
+# MARK: - Servidor -
+
+def avisar_servidor(status: str, pergunta: str = "", resposta: str = "") -> None:
+    """Manda o estado para a página (servidor.py). Se o servidor estiver fora, o robô segue normal."""
+    body = {"status": status, "pergunta": pergunta, "resposta": resposta}
+    try:
+        response = post(f"{SERVIDOR_URL}/estado", json=body, timeout=SERVIDOR_TIMEOUT)
+    except RequestException:
+        print("[SERVIDOR] fora do ar, seguindo sem a página.")
+        return
+    if not response.ok: # ex: 400 por status digitado errado
+        print(f"[SERVIDOR] erro {response.status_code}: {response.text.strip()}")
+
+
+def atualizar_modelo() -> None:
+    """Pega no servidor o modelo escolhido na página. Se o servidor estiver fora, mantém o atual."""
+    global OLLAMA_MODELO
+    try:
+        response = get(f"{SERVIDOR_URL}/modelo", timeout=SERVIDOR_TIMEOUT)
+        response.raise_for_status()
+        modelo = response.json()["modelo"]
+    except (RequestException, ValueError, KeyError): # ValueError: JSON quebrado
+        return
+    if modelo != OLLAMA_MODELO:
+        print(f"[SERVIDOR] modelo trocado: {OLLAMA_MODELO} -> {modelo}")
+        OLLAMA_MODELO = modelo
 
 
 # MARK: - Triggers -
@@ -376,23 +407,30 @@ def main():
 
     try:
         while True:
+            # Toda volta do loop passa aqui (fim da fala, gravação curta, erro do Ollama...)
+            # e o servidor limpa as caixas da página.
+            avisar_servidor("espera")
             print(f"[DEBUG] Aguardando comando '{COMANDO_GRAVAR}' do arduino...")
             # bloqueia até a thread de leitura receber "gravar".
             # timeout: no macOS um wait() sem timeout não é interrompido pelo Ctrl+C.
             while not pedido_gravacao.wait(timeout=0.1):
                 pass
 
+            avisar_servidor("gravando")
             audio = gravar_audio()
             if len(audio) < DURACAO_MINIMA_GRAVACAO * SAMPLE_RATE:
                 print("[DEBUG] Gravação curta demais, ignorando.")
                 pergunta = "" # cai no "if not pergunta" abaixo, sem chamar o Whisper
             else:
+                avisar_servidor("respondendo") # já não está gravando; o Whisper está transcrevendo
                 pergunta = transcrever(audio)
             print(f"[DEBUG] Pergunta: {pergunta}")
 
             if not pergunta:
                 print("[DEBUG] Não deu pra entender nada, esperando o comando gravar de novo.")
             else:
+                avisar_servidor("respondendo", pergunta) # mostra a pergunta enquanto o Ollama pensa
+                atualizar_modelo() # pega o modelo escolhido na página
                 try:
                     resposta = perguntar_ollama(pergunta)
                 except Exception as erro: # ex: Ollama fora do ar -> não derruba o loop
@@ -402,6 +440,7 @@ def main():
                     for inicio, fim, planeta in find_triggers(resposta, pattern):
                         print(f"[DEBUG] {planeta} em {inicio}-{fim}: {resposta[inicio:fim]!r}")
 
+                    avisar_servidor("respondendo", pergunta, resposta)
                     # texto sem cor, para os códigos ANSI não irem para a voz
                     falar(resposta, pattern)
 
