@@ -20,7 +20,7 @@ import threading
 SAMPLE_RATE = 16000
 DURACAO_MAXIMA_GRAVACAO = 30 # segundos; para sozinho se o "parar" nunca chegar
 DURACAO_MINIMA_GRAVACAO = 0.5 # segundos; menos que isso é clique rápido, não pergunta
-PORTA_ARDUINO = "/dev/tty.usbmodem21201"
+PORTA_ARDUINO = "/dev/tty.usbmodem1201"
 COMANDO_GRAVAR = "gravar" # comandos que o arduino envia pela serial
 COMANDO_PARAR = "parar"
 JANELA_VOLUME = 0.05 # segundos; de quanto em quanto tempo o volume é enviado (20x por segundo)
@@ -62,8 +62,8 @@ ORBITA_ANTERIOR = "orbita anterior"
 arduino: serial.Serial | None = None
 voz: PiperVoice | None = None
 whisper_small = None
-trigger_para_planeta: dict[str, str] = {}
-orbita_do_planeta: dict[str, int] = {} # ex: {"marte": 4}
+get_trigger: dict[str, str] = {}
+get_orbitas: dict[str, int] = {} # ex: {"marte": 4}
 
 # Sinal entre a thread de leitura da serial e a main(): "set" quando chega o comando gravar.
 pedido_gravacao = threading.Event()
@@ -125,7 +125,7 @@ def perguntar_ollama(pergunta: str) -> str:
 @functools.cache
 def find_triggers(texto: str, pattern: re.Pattern) -> list[tuple[int, int, str]]:
     """Devolve (início, fim, planeta_ou_orbita) de cada gatilho encontrado, em ordem."""
-    global trigger_para_planeta
+    global get_trigger
     texto_normalizado = normalizar(texto)
     encontrados = []
     ultimo_planeta = None # último planeta citado, para resolver "sua órbita"
@@ -136,13 +136,13 @@ def find_triggers(texto: str, pattern: re.Pattern) -> list[tuple[int, int, str]]
     #   * match.end()   int exclusivo
     for match in pattern.finditer(texto_normalizado):
         trigger = match.group(1)                           # ex: "planeta vermelho"
-        planeta_ou_orbita = trigger_para_planeta[trigger]  # ex: "marte"
+        planeta_ou_orbita = get_trigger[trigger]  # ex: "marte"
 
         if planeta_ou_orbita == ORBITA_ANTERIOR: # ex: "sua órbita"
             if ultimo_planeta is None:
-                continue # nenhum planeta citado antes: ignora
-            planeta_ou_orbita = str(orbita_do_planeta[ultimo_planeta]) # "marte" -> "4"
-        elif planeta_ou_orbita in orbita_do_planeta:
+                continue # nenhum planeta citado antes ignora
+            planeta_ou_orbita = str(get_orbitas[ultimo_planeta]) # "marte" -> "4"
+        elif planeta_ou_orbita in get_orbitas:
             ultimo_planeta = planeta_ou_orbita
 
         encontrados.append((match.start(), match.end(), planeta_ou_orbita))
@@ -347,21 +347,21 @@ def main():
     # Dicionário que devolve o planet baseado nas várias palavras trigger dele.
     # Exemplo: {"marte": "marte", "planeta vermelho": "marte", "terra": "terra", ...}
     # Os triggers vêm do banco (cadastrados via banco.py).
-    trigger_para_planeta.clear()
+    get_trigger.clear()
     with sqlite3.connect("banco.db") as conexao:
         linhas = conexao.execute('SELECT "trigger", nome_planeta_constelacao FROM triggers')
         for trigger, planeta in linhas: # cada linha é uma tupla -> ("planeta vermelho", "marte")
-            trigger_para_planeta[normalizar(trigger)] = planeta # coloca na ordem igual o exemplo acima
+            get_trigger[normalizar(trigger)] = planeta # coloca na ordem igual o exemplo acima
 
         # Número da órbita de cada planeta, ex: {"marte": 4}. Usado para resolver "sua órbita".
-        orbita_do_planeta.clear()
+        get_orbitas.clear()
         linhas = conexao.execute("SELECT nome, numero_orbita FROM planeta_constelacao WHERE numero_orbita IS NOT NULL")
         for planeta, numero in linhas:
-            orbita_do_planeta[planeta] = numero
+            get_orbitas[planeta] = numero
 
 
     # Ordena por tamanho, pois "planeta marte" precisa dar match antes de "marte" sozinho.
-    triggers = sorted(trigger_para_planeta, key=len, reverse=True)
+    triggers = sorted(get_trigger, key=len, reverse=True)
 
     # Junta na forma "planeta vermelho|marte|terra|..." (OR do regex)
     alternativas = "|".join(re.escape(t) for t in triggers)

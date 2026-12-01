@@ -123,6 +123,22 @@ INSERT OR IGNORE INTO triggers (nome_planeta_constelacao, "trigger") VALUES
     ('7', 'órbita do planeta urano'),
     ('8', 'órbita de netuno'),
     ('8', 'órbita do planeta netuno'),
+    ('1', 'translação de mercúrio'),
+    ('1', 'translação do planeta mercúrio'),
+    ('2', 'translação de vênus'),
+    ('2', 'translação do planeta vênus'),
+    ('3', 'translação da terra'),
+    ('3', 'translação do planeta terra'),
+    ('4', 'translação de marte'),
+    ('4', 'translação do planeta marte'),
+    ('5', 'translação de júpiter'),
+    ('5', 'translação do planeta júpiter'),
+    ('6', 'translação de saturno'),
+    ('6', 'translação do planeta saturno'),
+    ('7', 'translação de urano'),
+    ('7', 'translação do planeta urano'),
+    ('8', 'translação de netuno'),
+    ('8', 'translação do planeta netuno'),
 
     -- "Marte é vermelho e sua órbita..." -> número da órbita do último planeta citado.
     -- Sempre com "sua", "dele", "essa"... para não confundir com o verbo ("Marte orbita o Sol").
@@ -132,5 +148,15 @@ INSERT OR IGNORE INTO triggers (nome_planeta_constelacao, "trigger") VALUES
     ('orbita anterior', 'essa órbita'),
     ('orbita anterior', 'esta órbita'),
     ('orbita anterior', 'órbita desse planeta'),
-    ('orbita anterior', 'órbita deste planeta');
+    ('orbita anterior', 'órbita deste planeta'),
+    -- Outras formas de falar da órbita ("A Terra leva 365 dias para dar uma volta ao redor do Sol").
+    -- O verbo "orbita" só entra junto com "o sol", para não haver ambiguidade.
+    ('orbita anterior', 'volta ao redor do sol'),
+    ('orbita anterior', 'volta em torno do sol'),
+    ('orbita anterior', 'volta no sol'),
+    ('orbita anterior', 'movimento orbital'),
+    ('orbita anterior', 'translação'),
+    ('orbita anterior', 'orbita o sol'),
+    ('orbita anterior', 'orbita ao redor do sol'),
+    ('orbita anterior', 'orbita em torno do sol');
     
