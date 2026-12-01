@@ -3,12 +3,12 @@
 Um robô que responde perguntas sobre o sistema solar **por voz**. Você aperta um botão, faz a pergunta, e ele responde falando, acendendo os planetas citados numa fita de LED e apontando para as constelações com um laser.
 
 ```
-🎤 Pergunta  →  Whisper (voz → texto)  →  Ollama (resposta)  →  Piper (texto → voz)  →  🔊 + 💡 Arduino
+Pergunta  →  Whisper (voz → texto)  →  Ollama (resposta)  →  Piper (texto → voz)  →  🔊 + 💡 Arduino
 ```
 
 Tudo roda localmente, sem precisar de internet depois da instalação.
 
-## 🧰 Do que você precisa
+## 🔎 Do que você precisa
 
 - Python 3
 - [Ollama](https://ollama.com) instalado
@@ -40,7 +40,7 @@ Abra `arduino.ino` na Arduino IDE, instale as bibliotecas **FastLED**, **RotaryE
 
 No topo do `main.py`, troque `PORTA_ARDUINO` pela porta do seu Arduino (aparece na Arduino IDE em *Ferramentas → Porta*).
 
-## ▶️ Como usar
+## 🖥️ Como usar
 
 Com o Arduino conectado e o Ollama aberto:
 
@@ -48,6 +48,6 @@ Com o Arduino conectado e o Ollama aberto:
 python main.py
 ```
 
-**Segure o botão** enquanto faz a pergunta e **solte** quando terminar. O robô responde em voz alta e acende os planetas mencionados.
+**Segure o botão** enquanto faz a pergunta e **solte** quando terminar. O robô responde em voz alta (pelo som do computador), acende os planetas mencionados e aponta para as órbitas cadastradas.
 
-> 💡 Clique **4 vezes rápido** no mesmo botão para entrar no modo de configuração (mapear constelações e cadastrar órbitas pelo Monitor Serial).
+> 💡 Clique **4 vezes rápido** no botão para entrar no modo de configuração (mapear constelações e cadastrar órbitas pelo Monitor Serial).

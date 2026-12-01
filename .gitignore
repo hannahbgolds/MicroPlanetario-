@@ -1,6 +1,9 @@
 # Ambiente virtual Python (recriável com pip)
 .venv/
 
+# Modelos de voz do Piper (~60 MB, baixáveis com piper.download_voices)
+vozes/
+
 # Cache do Python
 __pycache__/
 *.pyc
